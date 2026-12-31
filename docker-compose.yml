@@ -1,0 +1,37 @@
+# Three-node Raft cluster. Each node gets a named volume for its WAL and
+# snapshots, so `docker compose restart node1` (or kill + start) recovers
+# from disk.
+#
+#   docker compose up -d --build
+#   ./build/kv_client localhost:7001,localhost:7002,localhost:7003
+#   docker compose kill node1      # watch another node take over
+x-node: &node
+  build: .
+  image: kv-raft:latest
+  restart: unless-stopped
+  cap_add: [NET_ADMIN]   # lets `tc netem` shape the container's traffic
+
+services:
+  node0:
+    <<: *node
+    hostname: node0
+    command: [--id=0, "--peers=0=node0:7000,1=node1:7000,2=node2:7000", --data-dir=/data]
+    ports: ["7001:7000", "9101:9100"]
+    volumes: [node0:/data]
+  node1:
+    <<: *node
+    hostname: node1
+    command: [--id=1, "--peers=0=node0:7000,1=node1:7000,2=node2:7000", --data-dir=/data]
+    ports: ["7002:7000", "9102:9100"]
+    volumes: [node1:/data]
+  node2:
+    <<: *node
+    hostname: node2
+    command: [--id=2, "--peers=0=node0:7000,1=node1:7000,2=node2:7000", --data-dir=/data]
+    ports: ["7003:7000", "9103:9100"]
+    volumes: [node2:/data]
+
+volumes:
+  node0:
+  node1:
+  node2:
